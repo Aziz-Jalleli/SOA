@@ -45,29 +45,11 @@ public class TicketController {
         return ticketService.reviseTicket(id, request);
     }
 
-    @PatchMapping("/{id}/accept")
-    public TicketResponse accept(@PathVariable Long id, @Valid @RequestBody AcceptTicketRequest request) {
-        return ticketService.acceptTicket(id, request);
-    }
-
-    @PatchMapping("/{id}/preparing")
-    public TicketResponse startPreparing(@PathVariable Long id) {
-        return ticketService.startPreparing(id);
-    }
-
-    @PatchMapping("/{id}/ready")
-    public TicketResponse markReady(@PathVariable Long id) {
-        return ticketService.markReady(id);
-    }
-
-    @PatchMapping("/{id}/picked-up")
-    public TicketResponse markPickedUp(@PathVariable Long id) {
-        return ticketService.markPickedUp(id);
-    }
-
-    @PatchMapping("/{id}/cancel")
-    public TicketResponse cancel(@PathVariable Long id) {
-        return ticketService.cancelTicket(id);
+    @PatchMapping("/{id}/status")
+    public TicketResponse updateStatus(@PathVariable Long id,
+                                       @RequestParam TicketState state,
+                                       @Valid @RequestBody(required = false) AcceptTicketRequest request) {
+        return ticketService.updateStatus(id, state, request);
     }
 
     @DeleteMapping("/{id}")

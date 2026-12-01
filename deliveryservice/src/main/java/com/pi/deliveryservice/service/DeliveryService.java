@@ -20,9 +20,5 @@ public interface DeliveryService {
 
     DeliveryResponse assignCourier(Long id, String courierCin);
 
-    DeliveryResponse markPickedUp(Long id);
-
-    DeliveryResponse markDelivered(Long id);
-
-    DeliveryResponse cancel(Long id);
+    DeliveryResponse updateStatus(Long id, DeliveryStatus status);
 }

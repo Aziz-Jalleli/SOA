@@ -46,22 +46,12 @@ public class DeliveryController {
     }
 
     @PutMapping("/{id}/assign")
-    public DeliveryResponse assign(@PathVariable Long id, @RequestBody(required = false) AssignCourierRequest body) {
-        return service.assignCourier(id, body == null ? null : body.courierCin());
+    public DeliveryResponse assign(@PathVariable Long id, @Valid @RequestBody AssignCourierRequest request) {
+        return service.assignCourier(id, request.courierCin());
     }
 
-    @PutMapping("/{id}/pickup")
-    public DeliveryResponse pickup(@PathVariable Long id) {
-        return service.markPickedUp(id);
-    }
-
-    @PutMapping("/{id}/deliver")
-    public DeliveryResponse deliver(@PathVariable Long id) {
-        return service.markDelivered(id);
-    }
-
-    @PutMapping("/{id}/cancel")
-    public DeliveryResponse cancel(@PathVariable Long id) {
-        return service.cancel(id);
+    @PutMapping("/{id}/status")
+    public DeliveryResponse updateStatus(@PathVariable Long id, @RequestParam DeliveryStatus status) {
+        return service.updateStatus(id, status);
     }
 }

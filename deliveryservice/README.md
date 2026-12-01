@@ -6,8 +6,7 @@ Delivery microservice of the **MyFood** application (Spring Boot 3, Java 17, Eur
 
 1. Create the PostgreSQL database `dbdelivery` (user `postgres`, password `123456`, see `application.yml`).
 2. Start `service-registry` (http://localhost:8761).
-3. Start `CourtierService` (optional, see `courtier.integration-enabled`).
-4. Run `DeliveryServiceApplication` (port **8085**).
+3. Run `DeliveryServiceApplication` (port **8086**).
 
 ## API (`/deliveries`)
 
@@ -18,7 +17,7 @@ Delivery microservice of the **MyFood** application (Spring Boot 3, Java 17, Eur
 | GET | `/deliveries/{id}` | Get by id |
 | GET | `/deliveries/order/{orderId}` | Get by order |
 | GET | `/deliveries/courier/{cin}` | Deliveries of a courier |
-| PUT | `/deliveries/{id}/assign` | Assign a courier `{ "courierCin": "..." }`; body optional, an available courier is picked automatically |
+| PUT | `/deliveries/{id}/assign` | Assign a courier: body `{ "courierCin": "..." }` (required, validated). The CIN is only stored, no call to CourtierService |
 | PUT | `/deliveries/{id}/pickup` | `ASSIGNED` -> `PICKED_UP` |
 | PUT | `/deliveries/{id}/deliver` | `PICKED_UP` -> `DELIVERED` |
 | PUT | `/deliveries/{id}/cancel` | Cancel (not allowed once delivered) |

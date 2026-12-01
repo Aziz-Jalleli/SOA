@@ -68,51 +68,36 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toResponse(ticketRepository.save(ticket));
     }
 
+    /**
+     * Single entry point for state transitions.
+     * The request body is only used for ACCEPTED (preparingTime).
+     */
     @Override
-    public TicketResponse acceptTicket(Long id, AcceptTicketRequest request) {
+    public TicketResponse updateStatus(Long id, TicketState state, AcceptTicketRequest request) {
         Ticket ticket = findOrThrow(id);
-        requireState(ticket, "accept", TicketState.CREATED);
 
-        ticket.setState(TicketState.ACCEPTED);
-        ticket.setPreparingTime(request.preparingTime());
-        return ticketMapper.toResponse(ticket);
-    }
+        switch (state) {
+            case ACCEPTED -> {
+                requireState(ticket, "accept", TicketState.CREATED);
+                if (request == null || request.preparingTime() == null) {
+                    throw new IllegalArgumentException("preparingTime is required to accept a ticket");
+                }
+                ticket.setPreparingTime(request.preparingTime());
+            }
+            case PREPARING -> requireState(ticket, "start preparing", TicketState.ACCEPTED);
+            case READY -> requireState(ticket, "mark as ready", TicketState.PREPARING);
+            case PICKED_UP -> {
+                requireState(ticket, "mark as picked up", TicketState.READY);
+                ticket.setPickedUpTime(LocalDateTime.now());
+            }
+            case CANCELED -> requireState(ticket, "cancel",
+                    TicketState.CREATED, TicketState.ACCEPTED, TicketState.PREPARING);
+            default -> throw new InvalidTicketStateException(ticket.getId(), ticket.getState(),
+                    "move to " + state);
+        }
 
-    @Override
-    public TicketResponse startPreparing(Long id) {
-        Ticket ticket = findOrThrow(id);
-        requireState(ticket, "start preparing", TicketState.ACCEPTED);
-
-        ticket.setState(TicketState.PREPARING);
-        return ticketMapper.toResponse(ticket);
-    }
-
-    @Override
-    public TicketResponse markReady(Long id) {
-        Ticket ticket = findOrThrow(id);
-        requireState(ticket, "mark as ready", TicketState.PREPARING);
-
-        ticket.setState(TicketState.READY);
-        return ticketMapper.toResponse(ticket);
-    }
-
-    @Override
-    public TicketResponse markPickedUp(Long id) {
-        Ticket ticket = findOrThrow(id);
-        requireState(ticket, "mark as picked up", TicketState.READY);
-
-        ticket.setState(TicketState.PICKED_UP);
-        ticket.setPickedUpTime(LocalDateTime.now());
-        return ticketMapper.toResponse(ticket);
-    }
-
-    @Override
-    public TicketResponse cancelTicket(Long id) {
-        Ticket ticket = findOrThrow(id);
-        requireState(ticket, "cancel", TicketState.CREATED, TicketState.ACCEPTED, TicketState.PREPARING);
-
-        ticket.setState(TicketState.CANCELED);
-        return ticketMapper.toResponse(ticket);
+        ticket.setState(state);
+        return ticketMapper.toResponse(ticketRepository.save(ticket));
     }
 
     @Override

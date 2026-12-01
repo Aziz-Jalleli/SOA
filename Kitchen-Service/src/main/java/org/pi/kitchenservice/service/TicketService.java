@@ -21,15 +21,7 @@ public interface TicketService {
 
     TicketResponse reviseTicket(Long id, TicketRequest request);
 
-    TicketResponse acceptTicket(Long id, AcceptTicketRequest request);
-
-    TicketResponse startPreparing(Long id);
-
-    TicketResponse markReady(Long id);
-
-    TicketResponse markPickedUp(Long id);
-
-    TicketResponse cancelTicket(Long id);
+    TicketResponse updateStatus(Long id, TicketState state, AcceptTicketRequest request);
 
     void deleteTicket(Long id);
 }

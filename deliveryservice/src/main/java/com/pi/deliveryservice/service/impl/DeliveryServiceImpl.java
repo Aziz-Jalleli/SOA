@@ -1,7 +1,5 @@
 package com.pi.deliveryservice.service.impl;
 
-import com.pi.deliveryservice.client.CourtierClient;
-import com.pi.deliveryservice.dto.CourtierDto;
 import com.pi.deliveryservice.dto.DeliveryRequest;
 import com.pi.deliveryservice.dto.DeliveryResponse;
 import com.pi.deliveryservice.entity.Delivery;
@@ -25,7 +23,6 @@ public class DeliveryServiceImpl implements DeliveryService {
 
     private final DeliveryRepository repository;
     private final DeliveryMapper mapper;
-    private final CourtierClient courtierClient;
 
     @Override
     public DeliveryResponse createDelivery(DeliveryRequest request) {
@@ -68,23 +65,6 @@ public class DeliveryServiceImpl implements DeliveryService {
         if (d.getStatus() != DeliveryStatus.PENDING) {
             throw new BusinessException("Only a PENDING delivery can be assigned (current: " + d.getStatus() + ")");
         }
-        boolean auto = courierCin == null || courierCin.isBlank();
-        if (courtierClient.isEnabled()) {
-            if (auto) {
-                courierCin = courtierClient.getAvailableCourtiers().stream()
-                        .findFirst()
-                        .map(CourtierDto::cin)
-                        .orElseThrow(() -> new BusinessException("No courier is currently available"));
-            } else {
-                CourtierDto courier = courtierClient.getCourtier(courierCin);
-                if (!Boolean.TRUE.equals(courier.disponible())) {
-                    throw new BusinessException("Courier " + courierCin + " is not available");
-                }
-            }
-            courtierClient.setDisponible(courierCin, false);
-        } else if (auto) {
-            throw new BusinessException("courierCin is required when courtier integration is disabled");
-        }
         d.setCourierCin(courierCin);
         d.setStatus(DeliveryStatus.ASSIGNED);
         d.setAssignedAt(LocalDateTime.now());
@@ -92,43 +72,34 @@ public class DeliveryServiceImpl implements DeliveryService {
     }
 
     @Override
-    public DeliveryResponse markPickedUp(Long id) {
+    public DeliveryResponse updateStatus(Long id, DeliveryStatus status) {
         Delivery d = find(id);
-        if (d.getStatus() != DeliveryStatus.ASSIGNED) {
-            throw new BusinessException("Delivery must be ASSIGNED to be picked up (current: " + d.getStatus() + ")");
-        }
-        d.setStatus(DeliveryStatus.PICKED_UP);
-        d.setPickedUpTime(LocalDateTime.now());
-        return mapper.toResponse(repository.save(d));
-    }
+        DeliveryStatus current = d.getStatus();
 
-    @Override
-    public DeliveryResponse markDelivered(Long id) {
-        Delivery d = find(id);
-        if (d.getStatus() != DeliveryStatus.PICKED_UP) {
-            throw new BusinessException("Delivery must be PICKED_UP to be delivered (current: " + d.getStatus() + ")");
+        switch (status) {
+            case PICKED_UP -> {
+                if (current != DeliveryStatus.ASSIGNED) {
+                    throw new BusinessException("Delivery must be ASSIGNED to be picked up (current: " + current + ")");
+                }
+                d.setPickedUpTime(LocalDateTime.now());
+            }
+            case DELIVERED -> {
+                if (current != DeliveryStatus.PICKED_UP) {
+                    throw new BusinessException("Delivery must be PICKED_UP to be delivered (current: " + current + ")");
+                }
+                d.setDeliveredTime(LocalDateTime.now());
+            }
+            case CANCELED -> {
+                if (current == DeliveryStatus.DELIVERED || current == DeliveryStatus.CANCELED) {
+                    throw new BusinessException("Cannot cancel a delivery that is " + current);
+                }
+            }
+            default -> throw new BusinessException(
+                    "Status " + status + " cannot be set here, use PUT /deliveries/{id}/assign to assign a courier");
         }
-        d.setStatus(DeliveryStatus.DELIVERED);
-        d.setDeliveredTime(LocalDateTime.now());
-        releaseCourier(d);
-        return mapper.toResponse(repository.save(d));
-    }
 
-    @Override
-    public DeliveryResponse cancel(Long id) {
-        Delivery d = find(id);
-        if (d.getStatus() == DeliveryStatus.DELIVERED || d.getStatus() == DeliveryStatus.CANCELED) {
-            throw new BusinessException("Cannot cancel a delivery that is " + d.getStatus());
-        }
-        d.setStatus(DeliveryStatus.CANCELED);
-        releaseCourier(d);
+        d.setStatus(status);
         return mapper.toResponse(repository.save(d));
-    }
-
-    private void releaseCourier(Delivery d) {
-        if (d.getCourierCin() != null && courtierClient.isEnabled()) {
-            courtierClient.setDisponible(d.getCourierCin(), true);
-        }
     }
 
     private Delivery find(Long id) {
