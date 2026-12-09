@@ -12,7 +12,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Menu d'un restaurant. L'identifiant est auto-incrémenté. */
 @Entity
 @Table(name = "menu")
 public class Menu {

@@ -6,9 +6,13 @@ import com.pi.OrderService.exception.InvalidOrderStateException;
 import com.pi.OrderService.exception.OrderNotFoundException;
 import com.pi.OrderService.mapper.OrderMapper;
 import com.pi.OrderService.model.Order;
+import com.pi.OrderService.model.OrderCreatedEventMessage;
+import com.pi.OrderService.model.OrderLineItems;
 import com.pi.OrderService.model.OrderStatus;
 import com.pi.OrderService.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,11 +23,26 @@ public class OrderService {
 
     private final OrderRepository repo;
     private final OrderMapper mapper;
+    @Autowired
+    KafkaTemplate<String, OrderCreatedEventMessage> kafkaTemplate;
 
     public OrderResponse createOrder(OrderRequest req) {
         Order order = mapper.toEntity(req);
         order.setStatus(OrderStatus.CREATED);
-        return mapper.toResponse(repo.save(order));
+        Order savedOrder = repo.save(order);
+
+        sendOrderMessage(savedOrder);
+
+        return mapper.toResponse(savedOrder);
+    }
+
+    private void sendOrderMessage(Order savedOrder) {
+        OrderCreatedEventMessage event = new OrderCreatedEventMessage(
+                savedOrder.getId(),
+                savedOrder.getRestaurantId(),
+                savedOrder.getLineItems().stream().map(OrderLineItems::getIdMenu).toList());
+
+        kafkaTemplate.send("order-topic", String.valueOf(savedOrder.getId()), event);
     }
 
     public OrderResponse cancelOrder(Long id) {

@@ -2,6 +2,11 @@ package com.pi.restaurantservice.service.impl;
 
 import java.util.List;
 
+import com.pi.restaurantservice.OrderService.model.OrderCreatedEventMessage;
+import com.pi.restaurantservice.OrderService.model.OrderResponseEventMessage;
+import com.pi.restaurantservice.repository.MenuRepository;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +23,18 @@ import com.pi.restaurantservice.service.RestaurantService;
 public class RestaurantServiceImpl implements RestaurantService {
 
 	private final RestaurantRepository restaurantRepository;
+	private final MenuRepository menuRepository;
 	private final RestaurantMapper restaurantMapper;
+	private final KafkaTemplate<String, OrderResponseEventMessage> kafkaTemplate;
 
-	public RestaurantServiceImpl(RestaurantRepository restaurantRepository, RestaurantMapper restaurantMapper) {
+	public RestaurantServiceImpl(RestaurantRepository restaurantRepository,
+	                             MenuRepository menuRepository,
+	                             RestaurantMapper restaurantMapper,
+	                             KafkaTemplate<String, OrderResponseEventMessage> kafkaTemplate) {
 		this.restaurantRepository = restaurantRepository;
+		this.menuRepository = menuRepository;
 		this.restaurantMapper = restaurantMapper;
+		this.kafkaTemplate = kafkaTemplate;
 	}
 
 	@Override
@@ -62,5 +74,33 @@ public class RestaurantServiceImpl implements RestaurantService {
 	private Restaurant getOrThrow(Long id) {
 		return restaurantRepository.findById(id)
 				.orElseThrow(() -> new ResourceNotFoundException("Restaurant introuvable avec l'id " + id));
+	}
+	@KafkaListener(topics = "order-topic", groupId = "restaurant-service")
+	public void consume(OrderCreatedEventMessage event) {
+		System.out.println("Order reçu : " + event);
+
+		boolean available = true;
+		String why = "OK";
+
+		if (!restaurantRepository.existsById(event.getRestaurantId())) {
+			available = false;
+			why = "Restaurant introuvable";
+		} else {
+			for (Long menuId : event.getMenuIds()) {
+				boolean menuOk = menuRepository
+						.findByIdAndRestaurantId(menuId, event.getRestaurantId())
+						.isPresent();
+				if (!menuOk) {
+					available = false;
+					why = "Menu " + menuId + " indisponible pour le restaurant " + event.getRestaurantId();
+					break;
+				}
+			}
+		}
+
+		OrderResponseEventMessage response = new OrderResponseEventMessage(
+				event.getOrderId(), event.getRestaurantId(), available, why);
+
+		kafkaTemplate.send("order-response-topic", String.valueOf(event.getOrderId()), response);
 	}
 }
