@@ -9,9 +9,12 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.HttpStatus;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -23,7 +26,10 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotFound(OrderNotFoundException ex) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), List.of());
     }
-
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<Map<String, Object>> business(BusinessException ex) {
+        return body(HttpStatus.CONFLICT, ex.getMessage());
+    }
     @ExceptionHandler(InvalidOrderStateException.class)
     public ResponseEntity<ErrorResponse> handleInvalidState(InvalidOrderStateException ex) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), List.of());
@@ -70,5 +76,18 @@ public class GlobalExceptionHandler {
                         details
                 )
         );
+    }
+    private ResponseEntity<Map<String, Object>> body(HttpStatus status, String message) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("timestamp", LocalDateTime.now());
+        map.put("status", status.value());
+        map.put("error", status.getReasonPhrase());
+        map.put("message", message);
+        return ResponseEntity.status(status).body(map);
+    }
+    // in GlobalExceptionHandler
+    @ExceptionHandler(DeliveryNotFoundException.class)
+    public ResponseEntity<?> handleDeliveryNotFound(DeliveryNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));
     }
 }

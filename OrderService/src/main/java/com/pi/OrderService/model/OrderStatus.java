@@ -1,2 +1,2 @@
 package com.pi.OrderService.model;
-public enum OrderStatus { CREATED, APPROVED, REJECTED, READY, CANCELED }
+public enum OrderStatus { CREATED, APPROVED, KITCHEN_PENDING, DELIVERY_PENDING, CONFIRMED, REJECTED, READY, CANCELED }

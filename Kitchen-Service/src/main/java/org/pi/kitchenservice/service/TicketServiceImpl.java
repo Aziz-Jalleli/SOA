@@ -9,6 +9,8 @@ import org.pi.kitchenservice.exception.TicketNotFoundException;
 import org.pi.kitchenservice.mapper.TicketMapper;
 import org.pi.kitchenservice.model.Ticket;
 import org.pi.kitchenservice.model.TicketState;
+import org.pi.kitchenservice.event.KitchenTicketAcceptedEvent;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.pi.kitchenservice.repository.TicketRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ public class TicketServiceImpl implements TicketService {
 
     private final TicketRepository ticketRepository;
     private final TicketMapper ticketMapper;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Override
     public TicketResponse createTicket(TicketRequest request) {
@@ -56,7 +59,6 @@ public class TicketServiceImpl implements TicketService {
                 .map(ticketMapper::toResponse).toList();
     }
 
-    /** Replaces restaurant and line items; only allowed before preparation starts. */
     @Override
     public TicketResponse reviseTicket(Long id, TicketRequest request) {
         Ticket ticket = findOrThrow(id);
@@ -68,10 +70,6 @@ public class TicketServiceImpl implements TicketService {
         return ticketMapper.toResponse(ticketRepository.save(ticket));
     }
 
-    /**
-     * Single entry point for state transitions.
-     * The request body is only used for ACCEPTED (preparingTime).
-     */
     @Override
     public TicketResponse updateStatus(Long id, TicketState state, AcceptTicketRequest request) {
         Ticket ticket = findOrThrow(id);
@@ -97,12 +95,30 @@ public class TicketServiceImpl implements TicketService {
         }
 
         ticket.setState(state);
-        return ticketMapper.toResponse(ticketRepository.save(ticket));
+        Ticket saved = ticketRepository.save(ticket);
+        if (state == TicketState.ACCEPTED && saved.getOrderId() != null) {
+            kafkaTemplate.send("kitchen-ticket-accepted", String.valueOf(saved.getOrderId()),
+                    new KitchenTicketAcceptedEvent(saved.getOrderId(), saved.getId(), request.preparingTime()));
+        }
+        return ticketMapper.toResponse(saved);
     }
 
     @Override
     public void deleteTicket(Long id) {
         ticketRepository.delete(findOrThrow(id));
+    }
+
+    @Override
+    public TicketResponse cancelTicketForOrder(Long orderId, Long ticketId) {
+        Ticket ticket = ticketRepository.findByOrderId(orderId)
+                .orElseThrow(() -> new TicketNotFoundException(ticketId));
+        if (!ticket.getId().equals(ticketId)) {
+            throw new IllegalStateException("Ticket does not belong to order " + orderId);
+        }
+        if (ticket.getState() == TicketState.CANCELED) {
+            return ticketMapper.toResponse(ticket);
+        }
+        return updateStatus(ticketId, TicketState.CANCELED, null);
     }
 
     private Ticket findOrThrow(Long id) {

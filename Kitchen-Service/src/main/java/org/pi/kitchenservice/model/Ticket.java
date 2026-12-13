@@ -20,6 +20,9 @@ public class Ticket {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** Order Service identifier, present for tickets created through Kafka. */
+    private Long orderId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private TicketState state;

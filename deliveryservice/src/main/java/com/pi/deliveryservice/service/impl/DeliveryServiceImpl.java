@@ -4,18 +4,26 @@ import com.pi.deliveryservice.dto.DeliveryRequest;
 import com.pi.deliveryservice.dto.DeliveryResponse;
 import com.pi.deliveryservice.entity.Delivery;
 import com.pi.deliveryservice.entity.DeliveryStatus;
+import com.pi.deliveryservice.event.DeliveryCanceledEvent;
 import com.pi.deliveryservice.exception.BusinessException;
 import com.pi.deliveryservice.exception.ResourceNotFoundException;
 import com.pi.deliveryservice.mapper.DeliveryMapper;
 import com.pi.deliveryservice.repository.DeliveryRepository;
 import com.pi.deliveryservice.service.DeliveryService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static com.pi.deliveryservice.config.KafkaTopicConfig.DELIVERY_EVENTS_TOPIC;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -23,6 +31,7 @@ public class DeliveryServiceImpl implements DeliveryService {
 
     private final DeliveryRepository repository;
     private final DeliveryMapper mapper;
+    private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Override
     public DeliveryResponse createDelivery(DeliveryRequest request) {
@@ -99,7 +108,48 @@ public class DeliveryServiceImpl implements DeliveryService {
         }
 
         d.setStatus(status);
-        return mapper.toResponse(repository.save(d));
+        Delivery saved = repository.save(d);
+
+        if (status == DeliveryStatus.CANCELED) {
+            publishCanceled(saved);
+        }
+        return mapper.toResponse(saved);
+    }
+
+    @Override
+    public void cancelByOrderId(Long orderId) {
+        Delivery d = repository.findByOrderId(orderId).orElse(null);
+
+        if (d == null) {
+            log.info("Order {} canceled but has no delivery, nothing to do", orderId);
+            return;
+        }
+        if (d.getStatus() == DeliveryStatus.CANCELED) {
+            log.info("Delivery {} for order {} already CANCELED, ignoring duplicate event", d.getId(), orderId);
+            return;
+        }
+        if (d.getStatus() == DeliveryStatus.PICKED_UP || d.getStatus() == DeliveryStatus.DELIVERED) {
+            log.warn("Order {} canceled but delivery {} is already {}, not canceling", orderId, d.getId(), d.getStatus());
+            return;
+        }
+
+        d.setStatus(DeliveryStatus.CANCELED);
+        Delivery saved = repository.save(d);
+        log.info("Delivery {} canceled for order {}", saved.getId(), orderId);
+
+        publishCanceled(saved);
+    }
+
+    private void publishCanceled(Delivery d) {
+        DeliveryCanceledEvent event = new DeliveryCanceledEvent(d.getOrderId(), d.getId());
+        String key = String.valueOf(d.getOrderId());
+
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                kafkaTemplate.send(DELIVERY_EVENTS_TOPIC, key, event);
+            }
+        });
     }
 
     private Delivery find(Long id) {

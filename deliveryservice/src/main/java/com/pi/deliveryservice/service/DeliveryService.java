@@ -21,4 +21,5 @@ public interface DeliveryService {
     DeliveryResponse assignCourier(Long id, String courierCin);
 
     DeliveryResponse updateStatus(Long id, DeliveryStatus status);
+    void cancelByOrderId(Long orderId);
 }

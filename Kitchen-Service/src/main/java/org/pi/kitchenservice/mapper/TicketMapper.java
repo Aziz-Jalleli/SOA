@@ -16,6 +16,7 @@ public class TicketMapper {
 
     public Ticket toEntity(TicketRequest request) {
         Ticket ticket = Ticket.builder()
+                .orderId(request.orderId())
                 .restaurantId(request.restaurantId())
                 .state(TicketState.CREATED)
                 .build();

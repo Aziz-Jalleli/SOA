@@ -1,4 +1,4 @@
-package com.pi.OrderService.model;
+package com.pi.OrderService.event;
 
 import lombok.*;
 import java.util.List;
