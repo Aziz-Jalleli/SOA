@@ -26,6 +26,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import java.util.List;
 
 @Slf4j
 @Service
@@ -215,6 +218,31 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long id) {
         return mapper.toResponse(find(id));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderForRestaurant(Long restaurantId, Long orderId) {
+        Order order = find(orderId);
+        if (!restaurantId.equals(order.getRestaurantId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Order belongs to another restaurant");
+        }
+        return mapper.toResponse(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderSaga getSagaForRestaurant(Long restaurantId, Long orderId) {
+        getOrderForRestaurant(restaurantId, orderId);
+        return getSaga(orderId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getAllOrders() {
+        return repo.findAll().stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getOrdersForCustomer(Long customerId) {
+        return repo.findAllByConsumerIdOrderByIdDesc(customerId).stream().map(mapper::toResponse).toList();
     }
 
     private void sendOrderCreatedMessage(Order savedOrder) {

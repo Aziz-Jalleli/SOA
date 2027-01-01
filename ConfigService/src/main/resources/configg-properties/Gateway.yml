@@ -1,0 +1,55 @@
+
+
+spring:
+  application:
+    name: Gateway
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:7080/realms/food-delivery}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:7080/realms/food-delivery/protocol/openid-connect/certs}
+          audiences: food-api
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            - id: OrderService
+              uri: http://host.docker.internal:8081
+              predicates:
+                - Path=/orders/**
+            - id: CustomerService
+              uri: http://host.docker.internal:8089
+              predicates:
+                - Path=/customers/**
+            - id: PaymentService
+              uri: http://host.docker.internal:8088
+              predicates:
+                - Path=/payments/**
+            - id: KitchenService
+              uri: http://host.docker.internal:8082
+              predicates:
+                - Path=/tickets/**
+            - id: MenuService
+              uri: http://host.docker.internal:8087
+              predicates:
+                - Path=/restaurants/{restaurantId}/menus/**
+            - id: RestaurantService
+              uri: http://host.docker.internal:8085
+              predicates:
+                - Path=/restaurants/**
+            - id: CourtierService
+              uri: http://host.docker.internal:8084
+              predicates:
+                - Path=/courtiers/**
+            - id: deliveries
+              uri: http://host.docker.internal:8086
+              predicates:
+                - Path=/deliveries/**
+server:
+  port: 9090
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://host.docker.internal:8761/eureka/}

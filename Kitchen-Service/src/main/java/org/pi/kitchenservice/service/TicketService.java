@@ -23,6 +23,8 @@ public interface TicketService {
 
     TicketResponse updateStatus(Long id, TicketState state, AcceptTicketRequest request);
 
+    TicketResponse updateStatusForRestaurant(Long restaurantId, Long ticketId, TicketState state, AcceptTicketRequest request);
+
     void deleteTicket(Long id);
 
     TicketResponse cancelTicketForOrder(Long orderId, Long ticketId);

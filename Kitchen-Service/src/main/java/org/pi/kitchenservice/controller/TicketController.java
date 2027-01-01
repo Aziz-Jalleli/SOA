@@ -52,6 +52,14 @@ public class TicketController {
         return ticketService.updateStatus(id, state, request);
     }
 
+    @PatchMapping("/restaurant/{restaurantId}/{id}/status")
+    public TicketResponse updateRestaurantTicketStatus(@PathVariable Long restaurantId,
+                                                       @PathVariable Long id,
+                                                       @RequestParam TicketState state,
+                                                       @Valid @RequestBody(required = false) AcceptTicketRequest request) {
+        return ticketService.updateStatusForRestaurant(restaurantId, id, state, request);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         ticketService.deleteTicket(id);

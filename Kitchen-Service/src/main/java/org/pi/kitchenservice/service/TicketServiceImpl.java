@@ -104,6 +104,17 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    public TicketResponse updateStatusForRestaurant(Long restaurantId, Long ticketId, TicketState state,
+                                                     AcceptTicketRequest request) {
+        Ticket ticket = findOrThrow(ticketId);
+        if (!restaurantId.equals(ticket.getRestaurantId())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Ticket belongs to another restaurant");
+        }
+        return updateStatus(ticketId, state, request);
+    }
+
+    @Override
     public void deleteTicket(Long id) {
         ticketRepository.delete(findOrThrow(id));
     }

@@ -1,6 +1,6 @@
 # RestaurantService
 
-Microservice Spring Boot 4 (Java 21) — gestion des restaurants et de leurs menus.
+Microservice Spring Boot 4 (Java 21) — gestion des restaurants. Les menus sont gérés par `MenuService`.
 
 ## Prérequis
 - PostgreSQL avec la base `dbrestaurant` : `CREATE DATABASE dbrestaurant;`
@@ -21,17 +21,9 @@ Port : 8083 — enregistré dans Eureka sous `RESTAURANTSERVICE`.
 | GET | `/api/restaurants/{id}` | Détail d'un restaurant |
 | PUT | `/api/restaurants/{id}` | Modifier un restaurant |
 | DELETE | `/api/restaurants/{id}` | Supprimer un restaurant (et ses menus) |
-| POST | `/api/restaurants/{id}/menus` | Ajouter un menu |
-| GET | `/api/restaurants/{id}/menus` | Lister les menus du restaurant |
-| GET | `/api/restaurants/{id}/menus/{menuId}` | Détail d'un menu |
-| PUT | `/api/restaurants/{id}/menus/{menuId}` | Modifier un menu |
-| DELETE | `/api/restaurants/{id}/menus/{menuId}` | Supprimer un menu |
 
 Exemples :
 ```json
 { "nom": "Chez Salah",
   "adresse": { "numero": "12B", "rue": "Rue de la Liberté", "cite": "Cité Ennasr", "ville": "Tunis" } }
-```
-```json
-{ "nom": "Couscous", "prix": 18.50 }
 ```

@@ -24,4 +24,19 @@ public class KafkaTopicConfig {
     public NewTopic deliverySetupResultsTopic() {
         return TopicBuilder.name("delivery-setup-results").partitions(1).replicas(1).build();
     }
+
+    @Bean
+    public NewTopic courierAssignmentRequestsTopic() {
+        return TopicBuilder.name("courier-assignment-requests").partitions(1).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic courierAssignmentResultsTopic() {
+        return TopicBuilder.name("courier-assignment-results").partitions(1).replicas(1).build();
+    }
+
+    @Bean
+    public NewTopic courierAvailabilityRequestsTopic() {
+        return TopicBuilder.name("courier-availability-requests").partitions(1).replicas(1).build();
+    }
 }

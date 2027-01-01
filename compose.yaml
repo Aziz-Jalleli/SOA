@@ -1,0 +1,171 @@
+# Local development on Docker Desktop. Kafka stays external.
+# Kafka is external and is deliberately absent from this file.
+name: biteroute-dev
+x-java-build: &java-build
+  context: .
+  dockerfile: docker/java.Dockerfile
+
+x-java: &java
+  network_mode: host
+  restart: on-failure
+  environment: &java-env
+    SERVER_ADDRESS: "0.0.0.0"
+    SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+    SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+    EUREKA_INSTANCE_HOSTNAME: host.docker.internal
+    EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+    EUREKA_URL: ${EUREKA_URL:-http://host.docker.internal:8761/eureka/}
+    KEYCLOAK_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:-http://localhost:7080/realms/food-delivery}
+    KEYCLOAK_JWK_SET_URI: ${KEYCLOAK_JWK_SET_URI:-http://host.docker.internal:7080/realms/food-delivery/protocol/openid-connect/certs}
+
+x-app-dependencies: &app-dependencies
+  config:
+    condition: service_healthy
+  registry:
+    condition: service_healthy
+
+services:
+  config:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: ConfigService
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9999"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  registry:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: RegisteryService
+    depends_on:
+      config:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8761"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  gateway:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: Gateway
+    depends_on: *app-dependencies
+
+  restaurant:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: RestaurantService
+    depends_on: *app-dependencies
+
+  menu:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: MenuService
+    depends_on: *app-dependencies
+
+  order:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: OrderService
+    depends_on: *app-dependencies
+
+  kitchen:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: Kitchen-Service
+    depends_on: *app-dependencies
+
+  delivery:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: deliveryservice
+    depends_on: *app-dependencies
+
+  courier:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: CourtierService
+    depends_on: *app-dependencies
+
+  customer:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: CustomerService
+    depends_on: *app-dependencies
+
+  payment:
+    <<: *java
+    build:
+      <<: *java-build
+      args:
+        MODULE: PaymentService
+    depends_on: *app-dependencies
+
+  frontend:
+    network_mode: host
+    restart: on-failure
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    depends_on:
+      gateway:
+        condition: service_started
+
+  # Optional services for machines without existing PostgreSQL or Keycloak.
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-123456}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/init-databases.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
+    restart: on-failure
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: ["keycloak"]
+    network_mode: host
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me-local}
+      KC_HTTP_HOST: "127.0.0.1"
+      KC_HTTP_PORT: "7080"
+    command: ["start-dev", "--import-realm"]
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+      - ./keycloak/food-delivery-realm.json:/opt/keycloak/data/import/food-delivery-realm.json:ro
+    restart: on-failure
+
+volumes:
+  postgres-data:
+  keycloak-data:

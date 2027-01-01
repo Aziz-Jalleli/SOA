@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: CustomerService
+  datasource:
+    url: jdbc:postgresql://host.docker.internal:5432/dbcustomer
+    username: postgres
+    password: 123456
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+server:
+  port: 8089
+eureka:
+  instance:
+    hostname: localhost
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: http://host.docker.internal:8761/eureka/
+services:
+  restaurant-url: ${RESTAURANT_SERVICE_URL:http://host.docker.internal:8085}
+  menu-url: ${MENU_SERVICE_URL:http://host.docker.internal:8087}
+  order-url: ${ORDER_SERVICE_URL:http://host.docker.internal:8081}
+  delivery-url: ${DELIVERY_SERVICE_URL:http://host.docker.internal:8086}
+  payment-url: ${PAYMENT_SERVICE_URL:http://host.docker.internal:8088}

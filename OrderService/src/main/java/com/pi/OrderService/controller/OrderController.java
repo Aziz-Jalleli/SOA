@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.List;
 
 @RestController
 @RequestMapping("/orders")
@@ -19,6 +20,16 @@ public class OrderController {
 
     private final OrderService service;
     private final DeliveryClient deliveryClient;
+
+    @GetMapping
+    public List<OrderResponse> getAllOrders() {
+        return service.getAllOrders();
+    }
+
+    @GetMapping("/customer/{customerId}")
+    public List<OrderResponse> getOrdersForCustomer(@PathVariable Long customerId) {
+        return service.getOrdersForCustomer(customerId);
+    }
 
     @GetMapping("/test/{orderId}")
     public ResponseEntity<DeliveryDto> test(@PathVariable Long orderId) {
@@ -40,6 +51,16 @@ public class OrderController {
     @GetMapping("/{id}/saga")
     public OrderSaga getSaga(@PathVariable Long id) {
         return service.getSaga(id);
+    }
+
+    @GetMapping("/restaurant/{restaurantId}/{id}")
+    public OrderResponse getRestaurantOrder(@PathVariable Long restaurantId, @PathVariable Long id) {
+        return service.getOrderForRestaurant(restaurantId, id);
+    }
+
+    @GetMapping("/restaurant/{restaurantId}/{id}/saga")
+    public OrderSaga getRestaurantOrderSaga(@PathVariable Long restaurantId, @PathVariable Long id) {
+        return service.getSagaForRestaurant(restaurantId, id);
     }
 
     @PutMapping("/{id}/cancel")

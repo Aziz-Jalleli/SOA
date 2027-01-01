@@ -1,12 +1,17 @@
 # DeliveryService
 
-Delivery microservice of the **MyFood** application (Spring Boot 3, Java 17, Eureka client, PostgreSQL).
+Delivery microservice of the **MyFood** application (Spring Boot, Eureka client, PostgreSQL, Kafka).
 
 ## Run
 
 1. Create the PostgreSQL database `dbdelivery` (user `postgres`, password `123456`, see `application.yml`).
 2. Start `service-registry` (http://localhost:8761).
-3. Run `DeliveryServiceApplication` (port **8086**).
+3. Start Kafka on `localhost:9092` and CourtierService with at least one available courier.
+4. Run `DeliveryServiceApplication` (port **8086**).
+
+When an order requests delivery, DeliveryService creates it as `PENDING`, publishes a courier assignment request, and waits for CourtierService to reserve an available courier. It reports delivery setup as successful to OrderService only after assignment; without an available courier, setup fails. The courier becomes available again over Kafka when the delivery is delivered or canceled.
+
+Kafka topics: `courier-assignment-requests`, `courier-assignment-results`, and `courier-availability-requests`.
 
 ## API (`/deliveries`)
 
@@ -17,7 +22,7 @@ Delivery microservice of the **MyFood** application (Spring Boot 3, Java 17, Eur
 | GET | `/deliveries/{id}` | Get by id |
 | GET | `/deliveries/order/{orderId}` | Get by order |
 | GET | `/deliveries/courier/{cin}` | Deliveries of a courier |
-| PUT | `/deliveries/{id}/assign` | Assign a courier: body `{ "courierCin": "..." }` (required, validated). The CIN is only stored, no call to CourtierService |
+| PUT | `/deliveries/{id}/assign` | Manually assign a courier CIN |
 | PUT | `/deliveries/{id}/pickup` | `ASSIGNED` -> `PICKED_UP` |
 | PUT | `/deliveries/{id}/deliver` | `PICKED_UP` -> `DELIVERED` |
 | PUT | `/deliveries/{id}/cancel` | Cancel (not allowed once delivered) |

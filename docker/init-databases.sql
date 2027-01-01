@@ -1,0 +1,8 @@
+CREATE DATABASE dbrestaurant;
+CREATE DATABASE dbmenu;
+CREATE DATABASE orderdb;
+CREATE DATABASE dbkitchen;
+CREATE DATABASE dbdelivery;
+CREATE DATABASE dbcourtier;
+CREATE DATABASE dbcustomer;
+CREATE DATABASE dbpayment;

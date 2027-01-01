@@ -2,22 +2,17 @@ package com.pi.restaurantservice.mapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.math.BigDecimal;
 
 import org.junit.jupiter.api.Test;
 
 import com.pi.restaurantservice.dto.AdresseRequest;
-import com.pi.restaurantservice.dto.MenuRequest;
-import com.pi.restaurantservice.dto.MenuResponse;
 import com.pi.restaurantservice.dto.RestaurantRequest;
 import com.pi.restaurantservice.dto.RestaurantResponse;
-import com.pi.restaurantservice.entity.Menu;
 import com.pi.restaurantservice.entity.Restaurant;
 
 class RestaurantMapperTest {
 
 	private final RestaurantMapper restaurantMapper = new RestaurantMapper();
-	private final MenuMapper menuMapper = new MenuMapper();
 
 	@Test
 	void restaurant_isMappedWithItsAddress() {
@@ -34,17 +29,4 @@ class RestaurantMapperTest {
 		assertThat(response.adresse().ville()).isEqualTo("Tunis");
 	}
 
-	@Test
-	void menu_isLinkedToItsRestaurant() {
-		Restaurant restaurant = restaurantMapper.toEntity(new RestaurantRequest("Chez Salah",
-				new AdresseRequest("1", "Rue A", "Cité B", "Tunis")));
-		restaurant.setId(7L);
-
-		Menu menu = menuMapper.toEntity(new MenuRequest("Couscous", new BigDecimal("18.50")), restaurant);
-		MenuResponse response = menuMapper.toResponse(menu);
-
-		assertThat(response.nom()).isEqualTo("Couscous");
-		assertThat(response.prix()).isEqualByComparingTo("18.50");
-		assertThat(response.restaurantId()).isEqualTo(7L);
-	}
 }

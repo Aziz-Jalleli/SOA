@@ -37,6 +37,7 @@ public class TicketMapper {
                 .toList();
         return new TicketResponse(
                 ticket.getId(),
+                ticket.getOrderId(),
                 ticket.getState(),
                 ticket.getRestaurantId(),
                 ticket.getPreparingTime(),

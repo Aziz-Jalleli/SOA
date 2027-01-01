@@ -54,4 +54,10 @@ public class DeliveryController {
     public DeliveryResponse updateStatus(@PathVariable Long id, @RequestParam DeliveryStatus status) {
         return service.updateStatus(id, status);
     }
+
+    @PutMapping("/courier/{cin}/{id}/status")
+    public DeliveryResponse updateCourierDeliveryStatus(@PathVariable String cin, @PathVariable Long id,
+                                                        @RequestParam DeliveryStatus status) {
+        return service.updateStatusForCourier(id, cin, status);
+    }
 }

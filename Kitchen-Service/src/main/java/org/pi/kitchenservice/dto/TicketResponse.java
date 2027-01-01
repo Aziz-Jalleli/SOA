@@ -7,6 +7,7 @@ import java.util.List;
 
 public record TicketResponse(
         Long id,
+        Long orderId,
         TicketState state,
         Long restaurantId,
         LocalDateTime preparingTime,

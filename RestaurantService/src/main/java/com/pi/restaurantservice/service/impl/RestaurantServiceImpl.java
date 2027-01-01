@@ -4,7 +4,8 @@ import java.util.List;
 
 import com.pi.restaurantservice.OrderService.model.OrderCreatedEventMessage;
 import com.pi.restaurantservice.OrderService.model.OrderResponseEventMessage;
-import com.pi.restaurantservice.repository.MenuRepository;
+import com.pi.restaurantservice.OrderService.model.MenuValidationRequest;
+import com.pi.restaurantservice.OrderService.model.MenuValidationResult;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
@@ -23,16 +24,13 @@ import com.pi.restaurantservice.service.RestaurantService;
 public class RestaurantServiceImpl implements RestaurantService {
 
 	private final RestaurantRepository restaurantRepository;
-	private final MenuRepository menuRepository;
 	private final RestaurantMapper restaurantMapper;
-	private final KafkaTemplate<String, OrderResponseEventMessage> kafkaTemplate;
+	private final KafkaTemplate<String, Object> kafkaTemplate;
 
 	public RestaurantServiceImpl(RestaurantRepository restaurantRepository,
-	                             MenuRepository menuRepository,
 	                             RestaurantMapper restaurantMapper,
-	                             KafkaTemplate<String, OrderResponseEventMessage> kafkaTemplate) {
+	                             KafkaTemplate<String, Object> kafkaTemplate) {
 		this.restaurantRepository = restaurantRepository;
-		this.menuRepository = menuRepository;
 		this.restaurantMapper = restaurantMapper;
 		this.kafkaTemplate = kafkaTemplate;
 	}
@@ -77,30 +75,19 @@ public class RestaurantServiceImpl implements RestaurantService {
 	}
 	@KafkaListener(topics = "order-topic", groupId = "restaurant-service")
 	public void consume(OrderCreatedEventMessage event) {
-		System.out.println("Order reçu : " + event);
-
-		boolean available = true;
-		String why = "OK";
-
 		if (!restaurantRepository.existsById(event.getRestaurantId())) {
-			available = false;
-			why = "Restaurant introuvable";
-		} else {
-			for (Long menuId : event.getMenuIds()) {
-				boolean menuOk = menuRepository
-						.findByIdAndRestaurantId(menuId, event.getRestaurantId())
-						.isPresent();
-				if (!menuOk) {
-					available = false;
-					why = "Menu " + menuId + " indisponible pour le restaurant " + event.getRestaurantId();
-					break;
-				}
-			}
+			kafkaTemplate.send("order-response-topic", String.valueOf(event.getOrderId()),
+					new OrderResponseEventMessage(event.getOrderId(), event.getRestaurantId(), false, "Restaurant introuvable"));
+			return;
 		}
+		kafkaTemplate.send("menu-validation-requests", String.valueOf(event.getOrderId()),
+				new MenuValidationRequest(event.getOrderId(), event.getRestaurantId(), event.getMenuIds()));
+	}
 
-		OrderResponseEventMessage response = new OrderResponseEventMessage(
-				event.getOrderId(), event.getRestaurantId(), available, why);
-
-		kafkaTemplate.send("order-response-topic", String.valueOf(event.getOrderId()), response);
+	@KafkaListener(topics = "menu-validation-results", groupId = "restaurant-service",
+			properties = "spring.json.value.default.type=com.pi.restaurantservice.OrderService.model.MenuValidationResult")
+	public void onMenuValidationResult(MenuValidationResult result) {
+		kafkaTemplate.send("order-response-topic", String.valueOf(result.getOrderId()),
+				new OrderResponseEventMessage(result.getOrderId(), result.getRestaurantId(), result.isAvailable(), result.getWhy()));
 	}
 }

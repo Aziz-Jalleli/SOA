@@ -1,8 +1,10 @@
 spring:
+  config:
+    import: optional:configserver:http://host.docker.internal:9999
   application:
     name: RestaurantService
   datasource:
-    url: jdbc:postgresql://localhost:5432/dbrestaurant
+    url: jdbc:postgresql://host.docker.internal:5432/dbrestaurant
     username: postgres
     password: 123456
     driver-class-name: org.postgresql.Driver
@@ -28,7 +30,6 @@ spring:
         spring.json.use.type.headers: false
         spring.json.value.default.type: com.pi.restaurantservice.OrderService.model.OrderCreatedEventMessage
         spring.json.trusted.packages: "com.pi.restaurantservice.OrderService.model"
-
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
@@ -47,4 +48,4 @@ eureka:
     register-with-eureka: true
     fetch-registry: true
     service-url:
-      defaultZone: http://localhost:8761/eureka/
+      defaultZone: http://host.docker.internal:8761/eureka/

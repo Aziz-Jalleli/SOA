@@ -1,0 +1,1335 @@
+{
+  "info": {
+    "_postman_id": "biteroute-soa-e2e-2026",
+    "name": "BiteRoute SOA - Postman E2E + Kafka",
+    "description": "Import this collection and set keycloakUsername/keycloakPassword to a Keycloak user with the admin realm role. The 00 token request saves accessToken. Run Customer and catalog setup requests, then the numbered order workflow. Kafka is observed with a separate console consumer. See kafka-test-scenario.md in the project root for consumer command, expected topics and failure-path scenarios. Change unique test email and courier CIN before rerunning.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "keycloakBase",
+      "value": "http://localhost:7080"
+    },
+    {
+      "key": "keycloakUsername",
+      "value": "testadmin"
+    },
+    {
+      "key": "keycloakPassword",
+      "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "customerId",
+      "value": ""
+    },
+    {
+      "key": "restaurantId",
+      "value": ""
+    },
+    {
+      "key": "menuId",
+      "value": ""
+    },
+    {
+      "key": "courierCin",
+      "value": "PMT12345"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "deliveryId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Customer and catalog",
+      "description": "Core customer and restaurant menu discovery APIs. Run 00 first and follow the numbered order workflow.",
+      "item": [
+        {
+          "name": "00 - Get Keycloak admin token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "food-postman",
+                  "type": "text"
+                },
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "{{keycloakUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{keycloakPassword}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{keycloakBase}}/realms/food-delivery/protocol/openid-connect/token",
+              "host": [
+                "{{keycloakBase}}"
+              ],
+              "path": [
+                "realms",
+                "food-delivery",
+                "protocol",
+                "openid-connect",
+                "token"
+              ]
+            },
+            "description": "Run first. The food-postman client must allow Direct Access Grants. Uses an admin account for the CRUD and customer workflow requests."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Token request succeeded', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('accessToken', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "01 - Create customer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Postman Test Customer\",\n  \"email\": \"postman.customer@example.test\",\n  \"telephone\": \"22111111\",\n  \"adresse\": \"10 Rue de Test, Tunis\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates the customer used by the integrated workflow. Change email if this customer already exists."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id !== undefined) pm.collectionVariables.set('customerId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 - Create restaurant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Postman Test Restaurant\",\n  \"adresse\": {\n    \"numero\": \"10\",\n    \"rue\": \"Rue de Test\",\n    \"cite\": \"Centre\",\n    \"ville\": \"Tunis\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Create a fresh restaurant for this test run."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id !== undefined) pm.collectionVariables.set('restaurantId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 - Create menu item",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}/menus",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "menus"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Postman Test Pasta\",\n  \"prix\": 18.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates the item referenced by the order."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id !== undefined) pm.collectionVariables.set('menuId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 - Create available courier",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cin\": \"PMT12345\",\n  \"nom\": \"Postman Test Courier\",\n  \"telephone\": \"22123456\",\n  \"disponible\": true,\n  \"location\": {\n    \"longitude\": 10.1815,\n    \"latitude\": 36.8065\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Creates a courier that the asynchronous assignment flow can select. Change courierCin if already present."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.cin !== undefined) pm.collectionVariables.set('courierCin', data.cin);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 - Customer restaurant and menu catalog",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/restaurants?ville=Tunis",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "restaurants?ville=Tunis"
+              ]
+            },
+            "description": "Shows restaurants and menus through CustomerService OpenFeign catalog aggregation."
+          },
+          "response": []
+        },
+        {
+          "name": "Customer order history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders"
+              ]
+            },
+            "description": "Reads this customer's server-side order history. Customer ID must match the token claim unless using admin."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "End-to-end order, kitchen, courier, delivery, payment",
+      "description": "Run in numeric order. Kafka is asynchronous, so poll the saga between requests 06-09. Start the Kafka console consumer before request 06.",
+      "item": [
+        {
+          "name": "06 - Place order (starts Kafka saga)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"restaurantId\": \"{{restaurantId}}\",\n  \"lineItems\": [\n    {\n      \"idMenu\": \"{{menuId}}\",\n      \"quantite\": 2\n    }\n  ],\n  \"deliveryInfo\": {\n    \"deliveryTime\": 30,\n    \"deliveryAdress\": \"10 Rue de Test, Tunis\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Starts order-topic -> menu-validation-requests/results -> order-response-topic -> kitchen-ticket-requests/results. Save returned order id."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id !== undefined) pm.collectionVariables.set('orderId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 - Read order saga",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/orders/{{orderId}}/saga",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "saga"
+              ]
+            },
+            "description": "Poll after request 06. Wait until state is WAITING_FOR_KITCHEN_ACCEPTANCE and ticketId is present."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.ticketId != null) pm.collectionVariables.set('ticketId', data.ticketId);",
+                  "  pm.test('Saga created a kitchen ticket', () => pm.expect(data.ticketId).to.not.be.null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 - Accept kitchen ticket (continue saga)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets/{{ticketId}}/status?state=ACCEPTED",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets",
+                "{{ticketId}}",
+                "status?state=ACCEPTED"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preparingTime\": \"2026-12-20T18:30:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Use ticketId from the saga. Produces kitchen-ticket-accepted, causing OrderService to publish delivery-setup-requests."
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Read saga after kitchen acceptance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/orders/{{orderId}}/saga",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "saga"
+              ]
+            },
+            "description": "Poll until state COMPLETED and deliveryId is present. The events include delivery-setup-requests, courier-assignment-requests/results, courier-availability-requests, and delivery-setup-results."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.deliveryId != null) pm.collectionVariables.set('deliveryId', data.deliveryId);",
+                  "  pm.test('Saga reached delivery setup', () => pm.expect(data.deliveryId).to.not.be.null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 - Track delivery as customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders/{{orderId}}/delivery",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders",
+                "{{orderId}}",
+                "delivery"
+              ]
+            },
+            "description": "Shows delivery and assigned courier after the saga completes."
+          },
+          "response": []
+        },
+        {
+          "name": "11 - Mark delivery picked up",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/deliveries/{{deliveryId}}/status?status=PICKED_UP",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "deliveries",
+                "{{deliveryId}}",
+                "status?status=PICKED_UP"
+              ]
+            },
+            "description": "Courier/restaurant action. This emits courier-availability-requests when delivery is completed or canceled, and keeps the courier busy during transit."
+          },
+          "response": []
+        },
+        {
+          "name": "12 - Confirm delivery as customer",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders/{{orderId}}/delivery/confirm",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders",
+                "{{orderId}}",
+                "delivery",
+                "confirm"
+              ]
+            },
+            "description": "Customer confirmation changes delivery to DELIVERED."
+          },
+          "response": []
+        },
+        {
+          "name": "13 - Request payment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders/{{orderId}}/payment",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders",
+                "{{orderId}}",
+                "payment"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"method\": \"CASH\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Requests payment based on menu prices. Payment service is synchronous in this project and does not publish a Kafka event."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code < 400) {",
+                  "  const data = pm.response.json();",
+                  "  if (data.id != null) pm.collectionVariables.set('paymentId', data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 - Read payment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders/{{orderId}}/payment",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders",
+                "{{orderId}}",
+                "payment"
+              ]
+            },
+            "description": "Reads the recorded payment request."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel order as customer",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}/orders/{{orderId}}/cancel",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}",
+                "orders",
+                "{{orderId}}",
+                "cancel"
+              ]
+            },
+            "description": "Cancels an order owned by this customer and publishes order-canceled."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Read-only service APIs",
+      "item": [
+        {
+          "name": "List restaurants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List couriers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List available couriers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers/disponibles",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers",
+                "disponibles"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List deliveries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/deliveries",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "deliveries"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List kitchen tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Optional CRUD and status checks",
+      "description": "These requests are for individual endpoint checks and are not needed for the numbered successful workflow. Update IDs and avoid deleting shared test data.",
+      "item": [
+        {
+          "name": "Get customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update customer",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Updated Postman Customer\",\n  \"email\": \"postman.customer@example.test\",\n  \"telephone\": \"22111111\",\n  \"adresse\": \"10 Rue de Test, Tunis\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete customer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/customers/{{customerId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "customers",
+                "{{customerId}}"
+              ]
+            },
+            "description": "Optional destructive cleanup. Run only after the test workflow is complete."
+          },
+          "response": []
+        },
+        {
+          "name": "Get restaurant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update restaurant",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Updated Postman Restaurant\",\n  \"adresse\": {\n    \"numero\": \"11\",\n    \"rue\": \"Rue de Test\",\n    \"cite\": \"Centre\",\n    \"ville\": \"Tunis\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete restaurant",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}"
+              ]
+            },
+            "description": "Optional destructive cleanup. Run only after all related menu and order checks."
+          },
+          "response": []
+        },
+        {
+          "name": "List restaurant menus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}/menus",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "menus"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get menu",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}/menus/{{menuId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "menus",
+                "{{menuId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update menu",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}/menus/{{menuId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "menus",
+                "{{menuId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Updated Postman Pasta\",\n  \"prix\": 19.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete menu",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/restaurants/{{restaurantId}}/menus/{{menuId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "restaurants",
+                "{{restaurantId}}",
+                "menus",
+                "{{menuId}}"
+              ]
+            },
+            "description": "Optional destructive cleanup."
+          },
+          "response": []
+        },
+        {
+          "name": "Update courier",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers/{{courierCin}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers",
+                "{{courierCin}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Updated Postman Courier\",\n  \"telephone\": \"22123456\",\n  \"disponible\": true,\n  \"location\": {\n    \"longitude\": 10.1815,\n    \"latitude\": 36.8065\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set courier available",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers/{{courierCin}}/disponibilite?disponible=true",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers",
+                "{{courierCin}}",
+                "disponibilite?disponible=true"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Set courier unavailable",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers/{{courierCin}}/disponibilite?disponible=false",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers",
+                "{{courierCin}}",
+                "disponibilite?disponible=false"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update courier location",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/courtiers/{{courierCin}}/location",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "courtiers",
+                "{{courierCin}}",
+                "location"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"longitude\": 10.2,\n  \"latitude\": 36.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get kitchen ticket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets/{{ticketId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets",
+                "{{ticketId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Start kitchen preparation",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets/{{ticketId}}/status?state=PREPARING",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets",
+                "{{ticketId}}",
+                "status?state=PREPARING"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark kitchen order ready",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets/{{ticketId}}/status?state=READY",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets",
+                "{{ticketId}}",
+                "status?state=READY"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark ticket picked up",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/tickets/{{ticketId}}/status?state=PICKED_UP",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "tickets",
+                "{{ticketId}}",
+                "status?state=PICKED_UP"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get delivery",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/deliveries/{{deliveryId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "deliveries",
+                "{{deliveryId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get delivery by order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/deliveries/order/{{orderId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "deliveries",
+                "order",
+                "{{orderId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Request payment status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/payments/order/{{orderId}}",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "payments",
+                "order",
+                "{{orderId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Mark payment paid",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/payments/{{paymentId}}/status?status=PAID",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "payments",
+                "{{paymentId}}",
+                "status?status=PAID"
+              ]
+            },
+            "description": "Optional admin-only payment status update. Add paymentId as a collection variable from the response to Request payment if you need this endpoint."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel an order (emits order-canceled)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/orders/{{orderId}}/cancel",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "orders",
+                "{{orderId}}",
+                "cancel"
+              ]
+            },
+            "description": "Use a separate fresh order before it reaches READY or is delivered. This is the HTTP path that emits order-canceled."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel a delivery (emits delivery-events)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/deliveries/{{deliveryId}}/status?status=CANCELED",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "deliveries",
+                "{{deliveryId}}",
+                "status?status=CANCELED"
+              ]
+            },
+            "description": "Use a separate assigned delivery before pickup. This emits delivery-events and restores courier availability."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin lists",
+      "description": "Admin-only service lists added for operations review.",
+      "item": [
+        {
+          "name": "List all orders",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/orders",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "orders"
+              ]
+            },
+            "description": "Admin-only list of all orders."
+          },
+          "response": []
+        },
+        {
+          "name": "List all payments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:9090/payments",
+              "host": [
+                "localhost"
+              ],
+              "port": "9090",
+              "path": [
+                "payments"
+              ]
+            },
+            "description": "Admin-only list of payment records."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

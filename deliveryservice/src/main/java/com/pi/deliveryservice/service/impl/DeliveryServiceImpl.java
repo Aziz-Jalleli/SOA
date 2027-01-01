@@ -5,6 +5,9 @@ import com.pi.deliveryservice.dto.DeliveryResponse;
 import com.pi.deliveryservice.entity.Delivery;
 import com.pi.deliveryservice.entity.DeliveryStatus;
 import com.pi.deliveryservice.event.DeliveryCanceledEvent;
+import com.pi.deliveryservice.integration.CourierAssignmentResult;
+import com.pi.deliveryservice.integration.CourierAvailabilityRequest;
+import com.pi.deliveryservice.integration.DeliverySetupResult;
 import com.pi.deliveryservice.exception.BusinessException;
 import com.pi.deliveryservice.exception.ResourceNotFoundException;
 import com.pi.deliveryservice.mapper.DeliveryMapper;
@@ -77,7 +80,36 @@ public class DeliveryServiceImpl implements DeliveryService {
         d.setCourierCin(courierCin);
         d.setStatus(DeliveryStatus.ASSIGNED);
         d.setAssignedAt(LocalDateTime.now());
-        return mapper.toResponse(repository.save(d));
+        Delivery saved = repository.save(d);
+        updateCourierAvailability(courierCin, false);
+        return mapper.toResponse(saved);
+    }
+
+    @Override
+    public void handleCourierAssignmentResult(CourierAssignmentResult result) {
+        Delivery d = repository.findById(result.getDeliveryId()).orElse(null);
+        if (d == null || d.getStatus() != DeliveryStatus.PENDING) {
+            log.warn("Ignoring courier assignment result for delivery {}", result.getDeliveryId());
+            return;
+        }
+
+        boolean assigned = result.isAssigned();
+        if (assigned) {
+            d.setCourierCin(result.getCourierCin());
+            d.setStatus(DeliveryStatus.ASSIGNED);
+            d.setAssignedAt(LocalDateTime.now());
+        } else {
+            d.setStatus(DeliveryStatus.REJECTED);
+        }
+        Delivery saved = repository.save(d);
+        DeliverySetupResult setupResult = new DeliverySetupResult(saved.getOrderId(), saved.getId(), assigned,
+                saved.getStatus(), result.getReason());
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                kafkaTemplate.send("delivery-setup-results", String.valueOf(saved.getOrderId()), setupResult);
+            }
+        });
     }
 
     @Override
@@ -113,7 +145,20 @@ public class DeliveryServiceImpl implements DeliveryService {
         if (status == DeliveryStatus.CANCELED) {
             publishCanceled(saved);
         }
+        if ((status == DeliveryStatus.CANCELED || status == DeliveryStatus.DELIVERED)
+                && saved.getCourierCin() != null) {
+            releaseCourier(saved.getCourierCin());
+        }
         return mapper.toResponse(saved);
+    }
+
+    @Override
+    public DeliveryResponse updateStatusForCourier(Long id, String courierCin, DeliveryStatus status) {
+        Delivery delivery = find(id);
+        if (delivery.getCourierCin() == null || !delivery.getCourierCin().equals(courierCin)) {
+            throw new BusinessException("Delivery is not assigned to this courier");
+        }
+        return updateStatus(id, status);
     }
 
     @Override
@@ -138,6 +183,9 @@ public class DeliveryServiceImpl implements DeliveryService {
         log.info("Delivery {} canceled for order {}", saved.getId(), orderId);
 
         publishCanceled(saved);
+        if (saved.getCourierCin() != null) {
+            releaseCourier(saved.getCourierCin());
+        }
     }
 
     private void publishCanceled(Delivery d) {
@@ -148,6 +196,21 @@ public class DeliveryServiceImpl implements DeliveryService {
             @Override
             public void afterCommit() {
                 kafkaTemplate.send(DELIVERY_EVENTS_TOPIC, key, event);
+            }
+        });
+    }
+
+    private void releaseCourier(String courierCin) {
+        updateCourierAvailability(courierCin, true);
+    }
+
+    private void updateCourierAvailability(String courierCin, boolean available) {
+        String key = courierCin;
+        CourierAvailabilityRequest event = new CourierAvailabilityRequest(courierCin, available);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                kafkaTemplate.send("courier-availability-requests", key, event);
             }
         });
     }
